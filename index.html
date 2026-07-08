@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sistem Absensi Digital PKL BMKG</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <style>
+      body {
+        font-family: "Poppins", sans-serif;
+        background-color: #f0f4f8;
+      }
+      .header {
+        background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      }
+      .card {
+        transition: all 0.3s ease;
+      }
+      .card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+      }
+      .student-card {
+        transition: all 0.3s ease;
+        border-left: 4px solid transparent;
+      }
+      .student-card.present { border-left-color: #10b981; background-color: rgba(16, 185, 129, 0.05); }
+      .student-card.absent { border-left-color: #ef4444; background-color: rgba(239, 68, 68, 0.05); }
+      .student-card.permission { border-left-color: #f59e0b; background-color: rgba(245, 158, 11, 0.05); }
+      .student-card.sick { border-left-color: #6366f1; background-color: rgba(99, 102, 241, 0.05); }
+      .gender-male { border-left-color: #3b82f6; }
+      .gender-female { border-left-color: #ec4899; }
+      .avatar { transition: all 0.3s ease; }
+      .avatar-animation { animation: pulse 1.5s ease-in-out; }
+      @keyframes pulse {
+        0%, 100% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.05); opacity: 0.9; }
+      }
+      .btn { transition: all 0.3s ease; }
+      .btn:hover { transform: translateY(-2px); }
+      .activity-item { animation: fadeIn 0.5s ease-in-out; }
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      .tab { transition: all 0.3s ease; }
+      .tab.active { border-bottom: 3px solid #2563eb; color: #2563eb; font-weight: 600; }
+    </style>
+  </head>
+  <body class="min-h-screen">
+    <!-- Header -->
+    <header class="header py-6 px-4 md:px-8">
+      <div class="container mx-auto">
+        <div class="flex flex-col justify-center items-center text-center">
+          <div class="mb-4">
+            <h1 class="text-2xl md:text-3xl font-bold text-white">Sistem Absensi Digital</h1>
+            <h2 class="text-xl md:text-2xl font-semibold text-white/90">PKL BMKG</h2>
+          </div>
+          <div class="flex flex-col items-center">
+            <div class="bg-white/20 rounded-lg px-4 py-2 text-white text-center">
+              <div id="current-date" class="text-sm md:text-base font-medium"></div>
+              <div id="current-time" class="text-lg md:text-xl font-bold"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 md:px-8 py-6">
+      <!-- Summary Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div class="card bg-white rounded-lg shadow p-4 flex items-center">
+          <div class="rounded-full bg-green-100 p-3 mr-4">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+          </div>
+          <div><p class="text-gray-500 text-sm">Hadir</p><h3 class="text-2xl font-bold text-gray-800" id="present-count">0</h3></div>
+        </div>
+        <div class="card bg-white rounded-lg shadow p-4 flex items-center">
+          <div class="rounded-full bg-red-100 p-3 mr-4">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+          </div>
+          <div><p class="text-gray-500 text-sm">Tidak Hadir</p><h3 class="text-2xl font-bold text-gray-800" id="absent-count">0</h3></div>
+        </div>
+        <div class="card bg-white rounded-lg shadow p-4 flex items-center">
+          <div class="rounded-full bg-yellow-100 p-3 mr-4">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+          </div>
+          <div><p class="text-gray-500 text-sm">Izin</p><h3 class="text-2xl font-bold text-gray-800" id="permission-count">0</h3></div>
+        </div>
+        <div class="card bg-white rounded-lg shadow p-4 flex items-center">
+          <div class="rounded-full bg-indigo-100 p-3 mr-4">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+          </div>
+          <div><p class="text-gray-500 text-sm">Sakit</p><h3 class="text-2xl font-bold text-gray-800" id="sick-count">0</h3></div>
+        </div>
+      </div>
+
+      <div class="flex flex-col lg:flex-row gap-6">
+        <!-- Student List -->
+        <div class="w-full lg:w-2/3">
+          <div class="bg-white rounded-lg shadow p-4">
+            <div class="flex flex-col sm:flex-row justify-between items-center mb-4 gap-4">
+              <h2 class="text-xl font-bold text-gray-800">Daftar Anggota Hari Ini</h2>
+              <div class="relative w-full sm:w-auto">
+                <input type="text" id="search-input" placeholder="Cari nama..." class="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 w-full" />
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+              </div>
+            </div>
+
+            <div class="flex mb-4 border-b flex-wrap" id="student-list-tabs">
+              <button class="tab active px-4 py-2 text-gray-600" data-filter="all">Semua (5)</button>
+              <button class="tab px-4 py-2 text-gray-600" data-filter="male">Laki-laki (2)</button>
+              <button class="tab px-4 py-2 text-gray-600" data-filter="female">Perempuan (3)</button>
+            </div>
+
+            <div class="overflow-y-auto max-h-[500px] pr-2" id="student-list"></div>
+          </div>
+        </div>
+
+        <!-- Right Panels -->
+        <div class="w-full lg:w-1/3">
+          <div class="bg-white rounded-lg shadow p-4 mb-6">
+            <div class="flex justify-between items-center mb-4">
+              <h2 class="text-xl font-bold text-gray-800">Riwayat Aktivitas</h2>
+              <div class="flex space-x-2">
+                <button id="download-excel" class="btn flex items-center px-3 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm">Excel</button>
+                <button id="download-pdf" class="btn flex items-center px-3 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm">PDF</button>
+              </div>
+            </div>
+            <div class="overflow-y-auto max-h-[200px]" id="activity-log"></div>
+          </div>
+
+          <div class="bg-white rounded-lg shadow p-4 mb-6">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">Statistik Kehadiran</h2>
+            <div class="space-y-3">
+              <div>
+                <div class="flex justify-between mb-1"><span class="text-xs font-medium text-gray-700">Hadir</span><span class="text-xs font-medium text-gray-700" id="present-percent">0%</span></div>
+                <div class="w-full bg-gray-200 rounded-full h-2"><div class="bg-green-600 h-2 rounded-full" id="present-bar" style="width: 0%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-1"><span class="text-xs font-medium text-gray-700">Tidak Hadir</span><span class="text-xs font-medium text-gray-700" id="absent-percent">0%</span></div>
+                <div class="w-full bg-gray-200 rounded-full h-2"><div class="bg-red-600 h-2 rounded-full" id="absent-bar" style="width: 0%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-1"><span class="text-xs font-medium text-gray-700">Izin</span><span class="text-xs font-medium text-gray-700" id="permission-percent">0%</span></div>
+                <div class="w-full bg-gray-200 rounded-full h-2"><div class="bg-yellow-500 h-2 rounded-full" id="permission-bar" style="width: 0%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-1"><span class="text-xs font-medium text-gray-700">Sakit</span><span class="text-xs font-medium text-gray-700" id="sick-percent">0%</span></div>
+                <div class="w-full bg-gray-200 rounded-full h-2"><div class="bg-indigo-600 h-2 rounded-full" id="sick-bar" style="width: 0%"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rekapitulasi Section -->
+      <div class="mt-6 bg-white rounded-lg shadow p-4">
+        <h2 class="text-xl font-bold text-gray-800 mb-4">Rekapitulasi Kehadiran</h2>
+        <div class="flex mb-4 border-b flex-wrap" id="recap-tabs">
+          <button class="tab active px-4 py-2 text-gray-600" data-recap="daily">Harian</button>
+          <button class="tab px-4 py-2 text-gray-600" data-recap="weekly">Mingguan</button>
+          <button class="tab px-4 py-2 text-gray-600" data-recap="monthly">Bulanan</button>
+        </div>
+        <div class="flex flex-col sm:flex-row items-center gap-4 mb-4">
+          <input type="date" id="recap-date-picker" class="border border-gray-300 rounded-lg p-2 w-full sm:w-auto" />
+          <button id="generate-recap-btn" class="btn bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 w-full sm:w-auto">Tampilkan Rekap</button>
+        </div>
+        <div id="recap-results">
+          <div id="recap-actions" class="hidden mb-4 flex items-center justify-between flex-wrap gap-4">
+            <h3 id="recap-title" class="text-lg font-bold"></h3>
+            <div class="flex space-x-2">
+              <button id="download-recap-excel" class="btn flex items-center px-3 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm">Unduh Excel</button>
+              <button id="download-recap-pdf" class="btn flex items-center px-3 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm">Unduh PDF</button>
+            </div>
+          </div>
+          <div id="recap-content" class="overflow-x-auto"><p class="text-gray-500">Pilih periode dan klik "Tampilkan Rekap" untuk melihat data.</p></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Modal Upload Foto -->
+    <div id="photo-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+      <div class="bg-white rounded-lg shadow-lg p-6 w-full max-w-md mx-4">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-xl font-bold text-gray-800" id="modal-title">Unggah Foto</h3>
+          <button id="close-modal" class="text-gray-500 hover:text-gray-700">✕</button>
+        </div>
+        <div class="mb-4">
+          <div class="flex justify-center mb-4">
+            <div class="w-32 h-32 rounded-full bg-gray-100 border border-gray-200 flex items-center justify-center overflow-hidden" id="photo-preview"></div>
+          </div>
+          <input type="file" id="photo-input" accept="image/*" class="hidden" />
+          <button id="select-photo" class="w-full py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Pilih Foto</button>
+        </div>
+        <div class="flex justify-end"><button id="save-photo" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">Simpan</button></div>
+      </div>
+    </div>
+
+    <script>
+      // Database terupdate dengan 5 anggota aktif
+      const defaultStudents = [
+        { id: 1, name: "Levi Dwi Harum Samudra", gender: "L", status: "", photo: null, checkInTime: null, checkOutTime: null },
+        { id: 2, name: "Najwa Az Zahrah", gender: "P", status: "", photo: null, checkInTime: null, checkOutTime: null },
+        { id: 3, name: "Muthia Ayu Pramesti", gender: "P", status: "", photo: null, checkInTime: null, checkOutTime: null },
+        { id: 4, name: "Qeisya Metriapna Hani", gender: "P", status: "", photo: null, checkInTime: null, checkOutTime: null },
+        { id: 5, name: "Abdi Zahreza", gender: "L", status: "", photo: null, checkInTime: null, checkOutTime: null }
+      ];
+
+      let students = [];
+      let activities = [];
+      let currentStudentId = null;
+      let activeRecapType = "daily";
+
+      const studentList = document.getElementById("student-list");
+      const activityLog = document.getElementById("activity-log");
+      const searchInput = document.getElementById("search-input");
+      const photoModal = document.getElementById("photo-modal");
+      const modalTitle = document.getElementById("modal-title");
+      const photoPreview = document.getElementById("photo-preview");
+      const photoInput = document.getElementById("photo-input");
+      const selectPhotoBtn = document.getElementById("select-photo");
+      const savePhotoBtn = document.getElementById("save-photo");
+      const closeModalBtn = document.getElementById("close-modal");
+
+      const cameraIcon = `
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      `;
+
+      function getFormattedDate(date) {
+        return `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, "0")}-${date.getDate().toString().padStart(2, "0")}`;
+      }
+
+      function saveDataToLocalStorage() {
+        const todayStr = getFormattedDate(new Date());
+        localStorage.setItem(`attendanceData-${todayStr}`, JSON.stringify({ students, activities, timestamp: new Date() }));
+      }
+
+      function loadDataFromLocalStorage() {
+        const todayStr = getFormattedDate(new Date());
+        const data = localStorage.getItem(`attendanceData-${todayStr}`);
+        
+        if (data) {
+          const parsedData = JSON.parse(data);
+          // Validasi sinkronisasi data lokal agar langsung mendeteksi database 5 orang yang baru
+          if (parsedData.students && parsedData.students.length === 5 && parsedData.students[4].name === "Abdi Zahreza") {
+            students = parsedData.students;
+            activities = parsedData.activities || [];
+            return;
+          }
+        }
+        
+        students = JSON.parse(JSON.stringify(defaultStudents));
+        activities = [];
+        saveDataToLocalStorage();
+      }
+
+      function loadDataForDate(dateStr) {
+        const data = localStorage.getItem(`attendanceData-${dateStr}`);
+        if(data) {
+          const parsed = JSON.parse(data);
+          if(parsed.students && parsed.students.length > 0 && parsed.students[0].name !== "Levi Dwi Harum Samudra") {
+             return null; 
+          }
+          return parsed;
+        }
+        return null;
+      }
+
+      function updateDateTime() {
+        const now = new Date();
+        document.getElementById("current-date").textContent = now.toLocaleDateString("id-ID", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+        document.getElementById("current-time").textContent = now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+      }
+
+      function renderStudents(filter = "all") {
+        studentList.innerHTML = "";
+        const searchTerm = searchInput.value.toLowerCase();
+
+        students.forEach((student) => {
+          if (filter === "male" && student.gender !== "L") return;
+          if (filter === "female" && student.gender !== "P") return;
+          if (searchTerm && !student.name.toLowerCase().includes(searchTerm)) return;
+
+          const card = document.createElement("div");
+          card.className = `student-card mb-3 p-3 rounded-lg bg-white shadow-sm flex items-center justify-between flex-wrap gap-2 ${student.status || (student.gender === 'L' ? 'gender-male' : 'gender-female')}`;
+          card.dataset.id = student.id;
+
+          const avatarContent = student.photo ? `<img src="${student.photo}" class="w-full h-full object-cover">` : cameraIcon;
+
+          card.innerHTML = `
+            <div class="flex items-center flex-grow">
+                <div class="avatar w-10 h-10 rounded-full bg-gray-100 border border-gray-200 flex items-center justify-center overflow-hidden mr-3">${avatarContent}</div>
+                <div>
+                    <h3 class="font-medium text-gray-800 text-sm md:text-base">${student.name}</h3>
+                    <p class="text-xs text-gray-500">${student.gender === "L" ? "Laki-laki" : "Perempuan"}</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button class="checkin-btn p-1 rounded bg-green-100 text-xs text-green-700" data-id="${student.id}">${student.checkInTime || 'Masuk'}</button>
+                <button class="checkout-btn p-1 rounded bg-red-100 text-xs text-red-700" data-id="${student.id}">${student.checkOutTime || 'Pulang'}</button>
+                <button class="photo-upload-btn p-1 text-blue-600 text-xs font-bold" data-id="${student.id}">Foto</button>
+                <div class="relative">
+                    <button class="status-btn p-1 text-gray-600 font-bold" data-id="${student.id}">Status</button>
+                    <div class="status-dropdown absolute right-0 mt-2 w-40 bg-white rounded shadow-lg hidden z-10">
+                        <button class="status-option block w-full text-left px-4 py-2 text-xs hover:bg-gray-100" data-status="present" data-id="${student.id}">Hadir</button>
+                        <button class="status-option block w-full text-left px-4 py-2 text-xs hover:bg-gray-100" data-status="absent" data-id="${student.id}">Alpa</button>
+                        <button class="status-option block w-full text-left px-4 py-2 text-xs hover:bg-gray-100" data-status="permission" data-id="${student.id}">Izin</button>
+                        <button class="status-option block w-full text-left px-4 py-2 text-xs hover:bg-gray-100" data-status="sick" data-id="${student.id}">Sakit</button>
+                    </div>
+                </div>
+            </div>`;
+          studentList.appendChild(card);
+        });
+        attachCardEventListeners();
+        updateCounters();
+      }
+
+      function attachCardEventListeners() {
+        document.querySelectorAll(".status-btn").forEach(btn => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            btn.nextElementSibling.classList.toggle("hidden");
+          };
+        });
+        document.querySelectorAll(".status-option").forEach(opt => {
+          opt.onclick = () => {
+            updateStudentStatus(parseInt(opt.dataset.id), opt.dataset.status);
+            opt.closest(".status-dropdown").classList.add("hidden");
+          };
+        });
+        document.querySelectorAll(".photo-upload-btn").forEach(btn => {
+          btn.onclick = () => openPhotoModal(parseInt(btn.dataset.id));
+        });
+        document.querySelectorAll(".checkin-btn").forEach(btn => {
+          btn.onclick = () => checkIn(parseInt(btn.dataset.id));
+        });
+        document.querySelectorAll(".checkout-btn").forEach(btn => {
+          btn.onclick = () => checkOut(parseInt(btn.dataset.id));
+        });
+      }
+
+      function updateStudentStatus(studentId, status) {
+        const student = students.find(s => s.id === studentId);
+        if (student) {
+          student.status = status;
+          addActivity(student.name, status);
+          renderStudents();
+          saveDataToLocalStorage();
+        }
+      }
+
+      function addActivity(studentName, status) {
+        const timeStr = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+        activities.unshift({ time: timeStr, studentName, status });
+        renderActivityLog();
+      }
+
+      function renderActivityLog() {
+        activityLog.innerHTML = activities.length ? "" : "Belum ada aktivitas";
+        activities.slice(0, 5).forEach(act => {
+          const div = document.createElement("div");
+          div.className = "text-xs border-b py-1 flex justify-between";
+          div.innerHTML = `<span>${act.studentName} - <strong>${getStatusText(act.status)}</strong></span><span class="text-gray-400">${act.time}</span>`;
+          activityLog.appendChild(div);
+        });
+      }
+
+      function getStatusText(status) {
+        return { present: "Hadir", absent: "Alpa", permission: "Izin", sick: "Sakit" }[status] || "Belum Diabsen";
+      }
+
+      function updateCounters() {
+        const counts = { present: 0, absent: 0, permission: 0, sick: 0 };
+        students.forEach(s => { if(counts[s.status] !== undefined) counts[s.status]++; });
+        
+        document.getElementById("present-count").textContent = counts.present;
+        document.getElementById("absent-count").textContent = counts.absent;
+        document.getElementById("permission-count").textContent = counts.permission;
+        document.getElementById("sick-count").textContent = counts.sick;
+
+        const total = students.length || 1;
+        document.getElementById("present-bar").style.width = `${(counts.present/total)*100}%`;
+        document.getElementById("present-percent").textContent = `${Math.round((counts.present/total)*100)}%`;
+        document.getElementById("absent-bar").style.width = `${(counts.absent/total)*100}%`;
+        document.getElementById("absent-percent").textContent = `${Math.round((counts.absent/total)*100)}%`;
+      }
+
+      function openPhotoModal(id) {
+        currentStudentId = id;
+        const s = students.find(x => x.id === id);
+        modalTitle.textContent = `Foto: ${s.name}`;
+        photoPreview.innerHTML = s.photo ? `<img src="${s.photo}" class="w-full h-full object-cover">` : cameraIcon;
+        photoModal.classList.remove("hidden");
+      }
+
+      function closePhotoModal() { photoModal.classList.add("hidden"); }
+      selectPhotoBtn.onclick = () => photoInput.click();
+      photoInput.onchange = () => {
+        const file = photoInput.files[0];
+        if(file) {
+          const r = new FileReader();
+          r.onload = (e) => photoPreview.innerHTML = `<img src="${e.target.result}" class="w-full h-full object-cover">`;
+          r.readAsDataURL(file);
+        }
+      };
+
+      savePhotoBtn.onclick = () => {
+        if(currentStudentId && photoInput.files[0]) {
+          const r = new FileReader();
+          r.onload = (e) => {
+            students.find(s => s.id === currentStudentId).photo = e.target.result;
+            renderStudents();
+            closePhotoModal();
+            saveDataToLocalStorage();
+          };
+          r.readAsDataURL(photoInput.files[0]);
+        } else { closePhotoModal(); }
+      };
+
+      function checkIn(id) {
+        const s = students.find(x => x.id === id);
+        if(s && !s.checkInTime) {
+          s.checkInTime = new Date().toLocaleTimeString("id-ID", {hour:"2-digit", minute:"2-digit"});
+          if(!s.status) s.status = "present";
+          renderStudents();
+          saveDataToLocalStorage();
+        }
+      }
+
+      function checkOut(id) {
+        const s = students.find(x => x.id === id);
+        if(s && s.checkInTime && !s.checkOutTime) {
+          s.checkOutTime = new Date().toLocaleTimeString("id-ID", {hour:"2-digit", minute:"2-digit"});
+          renderStudents();
+          saveDataToLocalStorage();
+        }
+      }
+
+      function getRecapStudentObject() {
+        const obj = {};
+        defaultStudents.forEach(s => {
+          obj[s.id] = { name: s.name, present: 0, absent: 0, permission: 0, sick: 0 };
+        });
+        return obj;
+      }
+
+      function generateDailyRecap(date) {
+        const dateStr = getFormattedDate(date);
+        const data = loadDataForDate(dateStr);
+        if (!data) {
+          document.getElementById("recap-content").innerHTML = "Tidak ada data absensi untuk nama siswa baru pada tanggal ini.";
+          return;
+        }
+        let html = `<table class="min-w-full bg-white text-sm border"><thead><tr class="bg-gray-100">
+          <th class="p-2 border text-left">Nama</th><th class="p-2 border text-left">Status</th><th class="p-2 border text-left">Masuk</th><th class="p-2 border text-left">Pulang</th></tr></thead><tbody>`;
+        data.students.forEach(s => {
+          html += `<tr><td class="p-2 border font-medium">${s.name}</td><td class="p-2 border">${getStatusText(s.status)}</td><td class="p-2 border">${s.checkInTime || '-'}</td><td class="p-2 border">${s.checkOutTime || '-'}</td></tr>`;
+        });
+        html += `</tbody></table>`;
+        document.getElementById("recap-title").textContent = `Rekap Harian - ${date.toLocaleDateString('id-ID')}`;
+        document.getElementById("recap-content").innerHTML = html;
+        document.getElementById("recap-actions").classList.remove("hidden");
+      }
+
+      function generateWeeklyRecap(date) {
+        const start = new Date(date); start.setDate(date.getDate() - date.getDay() + 1);
+        const studentRecap = getRecapStudentObject();
+        let found = false;
+
+        for(let i=0; i<7; i++) {
+          const d = new Date(start); d.setDate(start.getDate() + i);
+          const data = loadDataForDate(getFormattedDate(d));
+          if(data) {
+            found = true;
+            data.students.forEach(s => {
+              if(studentRecap[s.id]) studentRecap[s.id][s.status || 'absent']++;
+            });
+          }
+        }
+        if(!found) { document.getElementById("recap-content").innerHTML = "Tidak ada data minggu ini."; return; }
+        renderRecapTable(studentRecap, `Rekap Mingguan`);
+      }
+
+      function generateMonthlyRecap(date) {
+        const year = date.getFullYear(), month = date.getMonth();
+        const studentRecap = getRecapStudentObject();
+        let found = false;
+
+        for(let i=1; i<=31; i++) {
+          const d = new Date(year, month, i);
+          if(d.getMonth() !== month) break;
+          const data = loadDataForDate(getFormattedDate(d));
+          if(data) {
+            found = true;
+            data.students.forEach(s => {
+              if(studentRecap[s.id]) studentRecap[s.id][s.status || 'absent']++;
+            });
+          }
+        }
+        if(!found) { document.getElementById("recap-content").innerHTML = "Tidak ada data bulan ini."; return; }
+        renderRecapTable(studentRecap, `Rekap Bulanan`);
+      }
+
+      function renderRecapTable(recapData, title) {
+        let html = `<table class="min-w-full bg-white text-sm border"><thead><tr class="bg-gray-100"><th class="p-2 border text-left">Nama</th><th class="p-2 border text-center">Hadir</th><th class="p-2 border text-center">Sakit</th><th class="p-2 border text-center">Izin</th><th class="p-2 border text-center">Alpa</th></tr></thead><tbody>`;
+        Object.values(recapData).forEach(s => {
+          html += `<tr><td class="p-2 border font-medium">${s.name}</td><td class="p-2 border text-center text-green-600">${s.present}</td><td class="p-2 border text-center text-indigo-600">${s.sick}</td><td class="p-2 border text-center text-yellow-600">${s.permission}</td><td class="p-2 border text-center text-red-600">${s.absent}</td></tr>`;
+        });
+        html += `</tbody></table>`;
+        document.getElementById("recap-title").textContent = title;
+        document.getElementById("recap-content").innerHTML = html;
+        document.getElementById("recap-actions").classList.remove("hidden");
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        const filterTabs = document.getElementById("student-list-tabs");
+        filterTabs.onclick = (e) => {
+          if (e.target.matches(".tab")) {
+            filterTabs.querySelector(".active").classList.remove("active");
+            e.target.classList.add("active");
+            renderStudents(e.target.dataset.filter);
+          }
+        };
+
+        loadDataFromLocalStorage();
+        updateDateTime();
+        setInterval(updateDateTime, 1000);
+        renderStudents();
+        renderActivityLog();
+
+        document.getElementById("recap-date-picker").valueAsDate = new Date();
+        document.getElementById("recap-tabs").onclick = (e) => {
+          if(e.target.matches(".tab")) {
+            document.getElementById("recap-tabs").querySelector(".active").classList.remove("active");
+            e.target.classList.add("active");
+            activeRecapType = e.target.dataset.recap;
+          }
+        };
+
+        document.getElementById("generate-recap-btn").onclick = () => {
+          const d = document.getElementById("recap-date-picker").valueAsDate;
+          if(!d) return;
+          const localDate = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+          if(activeRecapType === "daily") generateDailyRecap(localDate);
+          if(activeRecapType === "weekly") generateWeeklyRecap(localDate);
+          if(activeRecapType === "monthly") generateMonthlyRecap(localDate);
+        };
+
+        searchInput.oninput = () => renderStudents();
+        closeModalBtn.onclick = closePhotoModal;
+
+        window.onclick = (e) => {
+          if(!e.target.closest(".status-btn")) {
+            document.querySelectorAll(".status-dropdown").forEach(d => d.classList.add("hidden"));
+          }
+        };
+      });
+    </script>
+  </body>
+</html>
